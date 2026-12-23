@@ -18,7 +18,7 @@ def test_dedupe_album_removes_exact_duplicates_keeps_different(monkeypatch, down
     (album_dir / "IMG_2.jpg").write_bytes(content_a)
     (album_dir / "IMG_2_1.jpg").write_bytes(content_b)
 
-    removed = d.dedupe_album(album_dir, thorough=True)
+    removed = d.dedupe_album(album_dir)
     # Should remove exactly one (the duplicate of IMG_1)
     assert removed == 1
 

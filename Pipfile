@@ -4,14 +4,9 @@ verify_ssl = true
 name = "pypi"
 
 [packages]
-requests = ">=2.31,<2.32"
-urllib3 = "<2"
-pillow = "*"
-numpy = "*"
+requests = ">=2.33"
+urllib3 = ">=2.8"
 
 [dev-packages]
 pytest = "*"
 pytest-mock = "*"
-
-[requires]
-python_version = "3.9"

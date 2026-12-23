@@ -3,6 +3,7 @@ from .conftest import FakeResponse
 
 
 def test_get_albums_with_realshape(monkeypatch, downloader_factory, sample_get_albums_payload):
+    monkeypatch.setenv("LIFE_UID", "000000000000")
     d = downloader_factory()
 
     def fake_make_request(method, url, **kwargs):

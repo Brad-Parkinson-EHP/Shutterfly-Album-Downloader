@@ -8,7 +8,7 @@ I built it for my girlfriend's mom, whose photos were being held ransom by Shutt
 
 ## Requirements
 
-- Python 3.9 (required by the project's Pipfile)
+- Python 3.10 or newer
 - Pipenv (`pip install pipenv`)
 
 ## Quick Start
@@ -43,30 +43,24 @@ You need a Shutterfly access token (JWT) to use this script. Tokens last ~23 hou
 5. Look for a request to `cmd.thislife.com/json?method=album.getAlbums`.
 6. Click the request and look at the **Request Body** (or "Payload" tab). In the `params` object, the first value is your access token — a long string starting with `eyJ`.
 7. Copy the entire token string, export it into your env before you run this script.
-8. The second value is your LIFE_UID. If your account is pre-2013, you need to copy this value and export it in your env too.
 
 ```bash
 export SHUTTERFLY_TOKEN=eyJr... (your full token here)
-export LIFE_UID=... (only if account is pre-2013)
 ```
 
-### Pre-2013 accounts (LIFE_UID)
+### Older accounts (LIFE_UID)
 
-For accounts created **before ~2013** (pre-ThisLife migration), the user ID in the token may differ from your actual Shutterfly UID. In that case you also need to set `LIFE_UID`:
+Shutterfly's album API needs an internal user ID that, on older accounts, differs from the one in the token. The script looks it up automatically. If you still see "Wrong or missing Parameter" or "Person not found", set it yourself, using the second value from step 6:
 
 ```bash
 export LIFE_UID=your_uid_here
 ```
 
-You can find your `LIFE_UID` by looking at the `getAlbums` response payload in the Network tab — it appears in the album data under each album you created (typically starts with `100...`).
-
-For newer accounts, the UID is automatically extracted from the token and `LIFE_UID` is not needed.
-
 ### Token refresh during long downloads
 
 If your token expires mid-download, the script will pause and prompt you. You can either:
 - Paste a new token directly into the terminal
-- Save a new token to a file called `token.txt` in the script directory — the script reads it automatically
+- Save a new token to a file called `token.txt` in the directory you ran the script from, then press Enter (best for long tokens, which some terminals cut off)
 
 ### Managing credentials
 
@@ -74,7 +68,6 @@ I found it easiest to put values in a `.env` file in the repo root:
 
 ```
 SHUTTERFLY_TOKEN=eyJr...
-LIFE_UID=100123456789
 ```
 
 The `.env` file is gitignored so it won't be committed.
@@ -95,22 +88,19 @@ The `.env` file is gitignored so it won't be committed.
    pipenv run python downloader.py
    ```
 
-3. **Speed up** — use parallel downloads (tested safely up to 50):
+3. **Speed up** — use parallel downloads:
    ```bash
-   pipenv run python downloader.py --parallel-workers 50
+   pipenv run python downloader.py --parallel-workers 8
    ```
 
-4. **Resume** — if it stopped, pick up where you left off:
-   ```bash
-   pipenv run python downloader.py --resume-from "Album Name"
-   ```
+4. **Resume** — if it stopped or some photos failed, run the same command again. Finished photos are skipped.
 
 5. **Compare** — check local vs server to find gaps:
    ```bash
    pipenv run python downloader.py --compare
    ```
 
-6. **Fix gaps** — redownload any incomplete albums:
+6. **Fix gaps** — download what is missing from incomplete albums:
    ```bash
    pipenv run python downloader.py --fix-incomplete
    ```
@@ -126,23 +116,23 @@ The `.env` file is gitignored so it won't be committed.
 |------|-------------|---------|
 | `--token`, `-t` | Access token (or set `SHUTTERFLY_TOKEN` env var) | — |
 | `--output-dir`, `-o` | Output directory | `shutterfly_photos` |
-| `--rate-limit`, `-r` | Delay between requests (seconds) | `0.1` |
+| `--rate-limit`, `-r` | Delay before each photo, per worker (seconds) | `0.1` |
 | `--parallel-workers`, `-p` | Max parallel downloads | `1` |
 | `--count-only`, `-c` | Count albums/photos without downloading | — |
 | `--compare` | Compare local downloads vs server | — |
 | `--album`, `-a` | Download a single album by name | — |
-| `--fix-incomplete` | Redownload albums with missing photos | — |
-| `--resume-from` | Resume from a specific album name | — |
+| `--fix-incomplete` | Download missing photos from incomplete albums | — |
+| `--resume-from` | Skip the albums listed before this one | — |
 | `--ignore-albums` | Space-separated album names to skip | — |
 | `--dedupe` | Find and remove duplicate photos | — |
 | `--thorough` | Dedupe all albums (even correctly-sized ones) | — |
-| `--verbose`, `-v` | Enable debug logging | — |
+| `--verbose`, `-v` | Enable debug logging (tokens are hidden) | — |
 
 ### Examples
 
 ```bash
 # Custom output dir, parallel, with rate limit
-pipenv run python downloader.py -t YOUR_TOKEN -o my_photos -p 50 -r 0.5
+pipenv run python downloader.py -t YOUR_TOKEN -o my_photos -p 8 -r 0.5
 
 # Download one album
 pipenv run python downloader.py --album "Vacation 2019"
@@ -157,24 +147,21 @@ pipenv run python downloader.py --dedupe --thorough
 pipenv run python downloader.py -v --count-only
 ```
 
+## What Gets Downloaded
+
+Only photos that are in an album are downloaded. Photos in your library that aren't in any album are **not** included, so check for those before deleting anything from Shutterfly.
+
+Finished photos are recorded in `.download_manifest.jsonl` in the output directory. Running the same command again skips them and downloads only what is missing or has changed size. Keep that file with your photos.
+
+Albums whose names would share a folder (for example "A/B" and "AB") get the album ID added to the folder name.
+
 ## Comparing Local and Server Data
 
-The `--compare` option checks if your local downloads match the server:
-
-- Compares photo counts per album
-- Identifies missing or incomplete albums
-- Finds local-only albums that don't exist on the server
-- Handles filename sanitization (special characters) for accurate matching
+`--compare` checks each album's downloaded photos against the server's count. Missing files and files whose size has changed count as missing. Albums downloaded by an older version show as "Not verified" until you run a normal download again.
 
 ## Deduplication
 
-The `--dedupe` option removes exact duplicate photos while preserving unique content:
-
-1. Finds files with similar names (e.g. `IMG_1234.jpg` and `IMG_1234_1.jpg`)
-2. Compares file sizes (fast check)
-3. If sizes match, compares raw file contents
-4. For images, compares actual pixel data (handles EXIF orientation)
-5. Only removes files that are truly identical — different content is always kept
+`--dedupe` finds files with matching names (e.g. `IMG_1234.jpg` and `IMG_1234_1.jpg`) and removes a copy only if it is byte-for-byte identical. Files that differ in any way, including metadata, are kept.
 
 Use `--thorough` to check all albums, even ones with the expected number of files.
 
@@ -185,4 +172,4 @@ pipenv install --dev
 pipenv run pytest
 ```
 
-Tests cover request/response shapes, moment parsing, URL building, duplicate handling, compare output, and dedupe behavior. CI runs automatically on PRs via GitHub Actions.
+Tests run against a local imitation of Shutterfly and never contact the real site. CI runs automatically on PRs via GitHub Actions.

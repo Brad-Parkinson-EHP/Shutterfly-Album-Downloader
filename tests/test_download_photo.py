@@ -22,9 +22,8 @@ def test_download_photo_duplicate_name_creates_unique(monkeypatch, downloader_fa
     monkeypatch.setattr(ShutterflyDownloader, "make_request", staticmethod(fake_make_request))
 
     stats = {"same_name_count": 0, "different_size": 0, "different_content": 0}
-    seen = set()
-    assert d.download_photo("m1", album, 1, seen, stats)
-    assert d.download_photo("m2", album, 2, seen, stats)
+    assert d.download_photo("m1", album, 1, stats)
+    assert d.download_photo("m2", album, 2, stats)
 
     album_dir = d.output_dir / d.sanitize_filename(album)
     files = sorted(p.name for p in album_dir.iterdir() if p.is_file())

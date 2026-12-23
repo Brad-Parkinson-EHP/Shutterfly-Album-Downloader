@@ -62,7 +62,7 @@ def test_download_album_schedules_all(monkeypatch, downloader_factory, tmp_outpu
 
     calls = []
 
-    def fake_download_photo(moment_id, album_name, index, downloaded_files=None, duplicate_stats=None):
+    def fake_download_photo(moment_id, album_name, index, duplicate_stats=None):
         calls.append((moment_id, album_name, index))
         return True
 
